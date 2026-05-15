@@ -1,76 +1,80 @@
+# TFLite Metadata Writer — Python 3.10+ fix
 
-![Mobile-Android-com-IA-3674](https://github.com/git-jr/3674-Machine-Learning-Android-Reconhecimento-Imagens/assets/35709152/268b6b25-2e5d-4ce9-91aa-a2add9391dba)
+`tflite-support` was removed from PyPI for Python 3.10+.
+This repo ships a **pure-Python shim** rebuilt from the original source so the Metadata Writer API works again — no binary dependencies.
 
-![](https://img.shields.io/github/license/alura-cursos/android-com-kotlin-personalizando-ui)
+## What's included
 
+| Path | What |
+|------|------|
+| `tflite_support/` | Pure-Python shim (schema files + metadata writers, all imports fixed) |
+| `examples/image_segmenter_metadata.py` | Image segmenter example |
+| `examples/metadata_writer_tutorial.ipynb` | Full tutorial notebook (works on Colab) |
 
-# Galeria-IA
-O app Galeria-IA permite visualizar fotos e imagens do dispositivo do usuário com um visual moderno e intuitivo.
-Usando o Google ML Kit, essas imagens serão classificadas automaticamente com base em seu conteúdo tanto usando modelos padrão quanto o que nos mesmos vamos treinar.
-Ele foi feito em Jetpack Compose para explorar os recursos de aprendizado de máquina (Machine Learning) e Inteligência Artificial no Android com Kotlin. Através dele, iremos explorar.
+## Setup
 
+```bash
+# 1. Clone
+git clone <this-repo>
+cd <this-repo>
 
-## 🔨 Funcionalidades do projeto
-O projeto base conta com as seguintes telas:
-- Aba inicial: Escolha entre visualizar todas as imagens de uma pasta ou visualizar uma única imagem.
-- Visualizar uma única imagem: Selecione qualquer imagem do dispositivo para analisar com o ML Kit.
-- Galeria geral: Exibe uma grade com todas as imagens da pasta selecionada.
-- Galeria com IA: Exibe uma grade com os grupos gerados automaticamente pela análise das imagens da pasta.
-- Detalhes da imagem: Ao clicar em uma imagem da grade, ela é expandida e exibe abaixo os rótulos que foram identificados nela.
+# 2. Install the only dependency
+pip install flatbuffers
+```
 
+## Usage
 
+### Image segmenter (CLI)
 
-https://github.com/git-jr/3674-Machine-Learning-Android-Reconhecimento-Imagens/assets/35709152/a413f06d-a8f4-4fbb-9cd4-cff9bbc2f9fa
+```bash
+# Download test model
+curl -L https://github.com/tensorflow/tflite-support/raw/master/tensorflow_lite_support/metadata/python/tests/testdata/image_segmenter/deeplabv3.tflite -o deeplabv3.tflite
+curl -L https://github.com/tensorflow/tflite-support/raw/master/tensorflow_lite_support/metadata/python/tests/testdata/image_segmenter/labelmap.txt -o deeplabv3_labels.txt
 
+# Run
+python examples/image_segmenter_metadata.py \
+    --model deeplabv3.tflite \
+    --labels deeplabv3_labels.txt \
+    --output deeplabv3_metadata.tflite
+```
 
+### Other writers (Python)
 
-Ao final do curso, nosso projeto será capaz de:
+```python
+import sys
+sys.path.insert(0, ".")  # add repo root to path
 
-- Realizar uma análise localmente das imagens escolhidas pelo usuário com a biblioteca de rotulagem de imagens do ML Kit.
-- Apresentar em tela as informações extraídas das imagens.
-- Usar os rótulos obtidos através das análises para criar grupos de imagens como "Pessoas", "Animais", "Comidas", "Música", etc.
-- Fazer uso dos modelos personalizados que iremos treinar ou que você pode baixar para realizar análises personalizadas para casos de uso específicos.
+# Image classifier
+from tflite_support.metadata_writers import image_classifier, writer_utils
+writer = image_classifier.MetadataWriter.create_for_inference(
+    writer_utils.load_file("model.tflite"), [127.5], [127.5], ["labels.txt"])
+writer_utils.save_file(writer.populate(), "model_metadata.tflite")
 
+# Object detector
+from tflite_support.metadata_writers import object_detector
+writer = object_detector.MetadataWriter.create_for_inference(
+    writer_utils.load_file("model.tflite"), [127.5], [127.5], ["labels.txt"])
 
+# Audio classifier
+from tflite_support.metadata_writers import audio_classifier, metadata_info
+writer = audio_classifier.MetadataWriter.create_for_inference(
+    writer_utils.load_file("model.tflite"), 16000, 1, ["labels.txt"])
+```
 
-## ✔️ Técnicas e tecnologias utilizadas
+## How this shim was built
 
-As técnicas e tecnologias utilizadas pra isso são:
+The original `tflite-support` package had two problems:
+1. **Removed from PyPI** — no wheels for Python 3.10+
+2. **`metadata_writers/` missing from the wheel** — this subpackage was never published
 
-- `Jetpack Compose`: kit de ferramentas moderno para criar IUs em dispositivos móveis
-- `Kotlin`: linguagem de programação
-- `Gradle Version Catalogs`: nova forma de gerenciar plugins e dependências em projetos Android
-- `Material Design 3`: padrão de design recomendado pela google para criação de UI modernas
-- `Hilt`: injeção de dependências
-- `Navigating with Compose`: navegação entre composables e telas
-- `Viewmodel e states`: gerenciamento de estados de tela
-- `Kotlin Datetime`: navegação entre composables e telas.  
-- `ML Kit Image labeling `: biblioteca para detectar e extrair informações sobre entidades em uma imagem em um amplo grupo de categorias. Além disso, permite a execução de modelos personalizados.
-- `TensorFlow Lite Models`: conjunto de modelos pré-treinados e otimizados para executar em dispositivos móveis de forma eficiente.
+Fix:
+- `metadata_schema_py_generated.py` / `schema_py_generated.py` — extracted from the last published `tflite-support==0.4.4` wheel (pure-Python FlatBuffers, no changes needed)
+- `metadata_writers/` — cloned from [tflite-support source](https://github.com/tensorflow/tflite-support), all `tensorflow_lite_support.*` imports rewritten to `tflite_support.*`
+- `metadata.py` — same source clone + C-extension calls stubbed (`_pywrap_metadata_version`, `_pywrap_flatbuffers`)
 
-- `Teachable Machine`: Plataforma que permite treinar modelos de aprendizado de máquina com facilidade, sem a necessidade de escrever código. Permite aos usuários criar modelos personalizados para reconhecimento de objetos, classificação de imagens e muito mais, com uma interface intuitiva e amigável.
+> **Note:** `get_metadata_json()` (display only) is unavailable without C extensions. `populate()` (the actual write operation) works fully.
 
+## Tested on
 
-
-## 📁 Acesso ao projeto
-
-- Versão inicial: Veja o [código fonte][codigo-inicial] ou [baixe o projeto][download-inicial]
-- Versão final: Veja o [código fonte][codigo-final] ou [baixe o projeto][download-final]
-
-## 🛠️ Abrir e rodar o projeto
-Após baixar o projeto, você pode abri-lo com o Android Studio. Para isso, na tela de launcher clique em:
-
-“Open” (ou alguma opção similar), procure o local onde o projeto está e o selecione (caso o projeto seja baixado via zip, é necessário extraí-lo antes de procurá-lo). Por fim, clique em “OK” o Android Studio deve executar algumas tasks do Gradle para configurar o projeto, aguarde até finalizar. Ao finalizar as tasks, você pode executar o App 🏆
-
-
-## 📚 Mais informações do curso
-
-Gostou do projeto e quer conhecer mais? Você pode [acessar o curso](https://www.alura.com.br/curso-online-android-ia-google-ml-kit-traducao-textos) que desenvolve o projeto desde o começo!
-
-[codigo-inicial]: https://github.com/git-jr/3674-Machine-Learning-Android-Reconhecimento-Imagens
-[download-inicial]: https://github.com/git-jr/3674-Machine-Learning-Android-Reconhecimento-Imagens/archive/refs/heads/projeto-base.zip
-
-[codigo-final]: https://github.com/git-jr/3674-Machine-Learning-Android-Reconhecimento-Imagens/tree/aula05
-[download-final]: https://github.com/git-jr/3674-Machine-Learning-Android-Reconhecimento-Imagens/archive/refs/heads/aula05.zip
-
-
+- Python 3.11.5 / Windows 11
+- Python 3.12 / Google Colab
